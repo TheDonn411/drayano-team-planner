@@ -13,4 +13,4 @@ Pick a ROM hack, build a team of six, and instantly see your offensive type cove
 
 ## Built With
 
-This project was built with [Claude Code](https://claude.ai/code) as an AI-assisted side project. The scaffold, data layer, and UI logic were all written with Claude Sonnet.
+This project was built using Claude Code and Codex as an AI-assisted side project.
