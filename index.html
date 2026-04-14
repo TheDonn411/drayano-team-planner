@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Drayano Team Planner — Renegade Platinum</title>
+  <meta name="description" content="Type matchup analyser for Pokémon Renegade Platinum. Build a team and see how it performs across every boss battle." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a0a0f'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2339ff14' stroke-width='6'/%3E%3Cpath d='M10 32h44' stroke='%2339ff14' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%230a0a0f' stroke='%2339ff14' stroke-width='5'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+
+  <style>
+    /* ── Reset ───────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    /* ── Tokens ──────────────────────────────────────────────────────────── */
+    :root {
+      --bg:        #0a0a0f;
+      --card-bg:   #1a1a2e;
+      --border:    #2a2a4a;
+      --neon:      #39ff14;
+      --neon-dim:  #1a7a08;
+      --text:      #c8c8d8;
+      --text-dim:  #666688;
+      --danger:    #ff2244;
+      --radius:    6px;
+      --font-px:   'Press Start 2P', monospace;
+      --font-ui:   system-ui, -apple-system, sans-serif;
+    }
+
+    /* ── Base ────────────────────────────────────────────────────────────── */
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Page wrapper ────────────────────────────────────────────────────── */
+    #app {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 2rem 1rem 4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2.5rem;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       SECTION 1 — Header
+    ═══════════════════════════════════════════════════════════════════════ */
+    .site-header {
+      text-align: center;
+      padding: 2rem 1rem 1.5rem;
+      border-bottom: 2px solid var(--neon-dim);
+    }
+
+    .site-header h1 {
+      font-family: var(--font-px);
+      font-size: clamp(0.7rem, 2.5vw, 1.1rem);
+      color: var(--neon);
+      text-shadow: 0 0 12px var(--neon), 0 0 30px rgba(57,255,20,.3);
+      letter-spacing: 0.06em;
+      line-height: 1.6;
+    }
+
+    .site-header .subtitle {
+      margin-top: 0.9rem;
+      font-family: var(--font-px);
+      font-size: clamp(0.35rem, 1.2vw, 0.52rem);
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+      line-height: 2;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       SECTION 2 — Team Builder
+    ═══════════════════════════════════════════════════════════════════════ */
+    .team-builder {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ── Slot row ──────────────────────────────────────────────────────── */
+    .slot-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    /* ── Individual slot card ────────────────────────────────────────────── */
+    .slot-card {
+      position: relative;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      min-width: 100px;
+      min-height: 130px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.6rem 0.4rem 0.7rem;
+      cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .slot-card:hover,
+    .slot-card:focus-within {
+      border-color: var(--neon-dim);
+    }
+
+    /* Filled state */
+    .slot-card.filled {
+      border-color: var(--neon);
+      box-shadow: 0 0 8px rgba(57,255,20,.25), inset 0 0 14px rgba(57,255,20,.04);
+    }
+
+    /* Sprite placeholder / actual sprite */
+    .slot-sprite-wrap {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #12121f;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+
+    .slot-card.filled .slot-sprite-wrap {
+      border-color: var(--neon-dim);
+    }
+
+    .slot-sprite-wrap img {
+      width: 56px;
+      height: 56px;
+      image-rendering: pixelated;
+    }
+
+    /* Empty circle icon */
+    .slot-sprite-wrap::after {
+      content: '';
+      display: block;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px dashed #333355;
+    }
+
+    .slot-card.filled .slot-sprite-wrap::after { display: none; }
+
+    /* Pokémon name */
+    .slot-name {
+      font-family: var(--font-px);
+      font-size: 0.42rem;
+      color: var(--text-dim);
+      text-align: center;
+      line-height: 1.4;
+      word-break: break-word;
+      max-width: 90%;
+    }
+
+    .slot-card.filled .slot-name {
+      color: var(--text);
+    }
+
+    /* Type badges inside card */
+    .slot-types {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      justify-content: center;
+    }
+
+    /* Clear button */
+    .slot-clear {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #1e1e3a;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 9px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.1s, background 0.1s;
+    }
+
+    .slot-card.filled:hover .slot-clear,
+    .slot-card.filled:focus-within .slot-clear {
+      opacity: 1;
+    }
+
+    .slot-clear:hover {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    /* ── Search block ────────────────────────────────────────────────────── */
+    .search-block {
+      position: relative;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.7rem 1rem;
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .search-input::placeholder { color: var(--text-dim); }
+
+    .search-input:focus {
+      border-color: var(--neon);
+      box-shadow: 0 0 0 2px rgba(57,255,20,.15), 0 0 14px rgba(57,255,20,.1);
+    }
+
+    /* ── Results list ────────────────────────────────────────────────────── */
+    .search-results {
+      display: none; /* shown by JS */
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: var(--card-bg);
+      border: 1px solid var(--neon-dim);
+      border-radius: var(--radius);
+      max-height: calc(8 * 48px);
+      overflow-y: auto;
+      z-index: 100;
+      box-shadow: 0 8px 24px rgba(0,0,0,.6);
+    }
+
+    /* Demo: make visible for layout preview */
+    .search-results.preview { display: block; }
+
+    .search-results::-webkit-scrollbar { width: 4px; }
+    .search-results::-webkit-scrollbar-track { background: transparent; }
+    .search-results::-webkit-scrollbar-thumb { background: var(--neon-dim); border-radius: 2px; }
+
+    .result-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0.8rem;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+
+    .result-row:last-child { border-bottom: none; }
+    .result-row:hover { background: rgba(57,255,20,.07); }
+
+    .result-row.active { background: rgba(57,255,20,.12); }
+    .result-row.no-results {
+      cursor: default;
+      color: var(--text-dim);
+      justify-content: center;
+    }
+    .result-row.no-results:hover { background: transparent; }
+
+    .result-sprite {
+      width: 40px;
+      height: 40px;
+      image-rendering: pixelated;
+      flex-shrink: 0;
+    }
+
+    .result-name {
+      flex: 1;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .result-types {
+      display: flex;
+      gap: 4px;
+    }
+
+    /* ── Analyse button ──────────────────────────────────────────────────── */
+    .analyse-btn {
+      width: 100%;
+      padding: 1rem;
+      background: var(--neon);
+      color: #000;
+      border: none;
+      border-radius: var(--radius);
+      font-family: var(--font-px);
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s, opacity 0.15s;
+      text-transform: uppercase;
+    }
+
+    .analyse-btn:hover:not(:disabled) {
+      background: #5fff40;
+      box-shadow: 0 0 20px rgba(57,255,20,.5);
+    }
+
+    .analyse-btn:disabled,
+    .analyse-btn.disabled {
+      background: #1a2e1a;
+      color: #2a4a2a;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       TYPE BADGE
+    ═══════════════════════════════════════════════════════════════════════ */
+    .type-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #fff;
+      text-shadow: 0 1px 1px rgba(0,0,0,.5);
+      white-space: nowrap;
+      line-height: 1.6;
+    }
+
+    /* Type colours */
+    .type-Normal   { background: #A8A878; }
+    .type-Fire     { background: #F08030; }
+    .type-Water    { background: #6890F0; }
+    .type-Grass    { background: #78C850; }
+    .type-Electric { background: #c8aa10; color: #000; text-shadow: none; }
+    .type-Ice      { background: #98D8D8; color: #1a3a3a; text-shadow: none; }
+    .type-Fighting { background: #C03028; }
+    .type-Poison   { background: #A040A0; }
+    .type-Ground   { background: #a08838; }
+    .type-Flying   { background: #A890F0; }
+    .type-Psychic  { background: #F85888; }
+    .type-Bug      { background: #A8B820; color: #1a1a00; text-shadow: none; }
+    .type-Rock     { background: #B8A038; }
+    .type-Ghost    { background: #705898; }
+    .type-Dragon   { background: #7038F8; }
+    .type-Dark     { background: #705848; }
+    .type-Steel    { background: #B8B8D0; color: #1a1a2e; text-shadow: none; }
+    .type-Fairy    { background: #EE99AC; color: #2a0a12; text-shadow: none; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       SECTION 3 — Chart Area
+    ═══════════════════════════════════════════════════════════════════════ */
+    #chart-container {
+      display: none; /* shown by JS after analyse */
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    #chart-container.visible { display: flex; }
+
+    .chart-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+
+    .chart-card-title {
+      font-family: var(--font-px);
+      font-size: 0.52rem;
+      color: var(--neon);
+      letter-spacing: 0.06em;
+      margin-bottom: 1.25rem;
+      text-align: center;
+    }
+
+    .chart-status {
+      display: none;
+      font-family: var(--font-px);
+      font-size: 0.42rem;
+      color: rgba(255,255,255,0.72);
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    .chart-status.visible {
+      display: block;
+    }
+
+    .chart-scroll {
+      width: 100%;
+    }
+
+    #teamChart {
+      width: 100% !important;
+      max-height: 420px;
+    }
+
+    /* ── Chart legend ────────────────────────────────────────────────────── */
+    #chartLegend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.5rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 11px;
+      color: var(--text);
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ── Battle tooltip ──────────────────────────────────────────────────── */
+    #battleTooltip {
+      position: absolute;
+      display: none; /* shown by JS on hover */
+      background: #0e0e1e;
+      border: 1px solid var(--neon-dim);
+      border-radius: var(--radius);
+      padding: 0.6rem 0.8rem;
+      font-size: 11px;
+      color: var(--text);
+      pointer-events: none;
+      z-index: 200;
+      min-width: 160px;
+      box-shadow: 0 4px 16px rgba(0,0,0,.7);
+      line-height: 1.7;
+    }
+
+    #battleTooltip strong {
+      display: block;
+      font-family: var(--font-px);
+      font-size: 0.42rem;
+      color: var(--neon);
+      margin-bottom: 0.3rem;
+    }
+
+    @media (max-width: 640px) {
+      .slot-row {
+        display: flex;
+        flex-wrap: wrap;
+      }
+
+      .slot-card {
+        width: calc((100% - 1.5rem) / 3);
+        min-width: 0;
+      }
+
+      #chart-container {
+        overflow-x: auto;
+      }
+
+      .chart-scroll {
+        min-width: 720px;
+      }
+
+      .search-results {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ── Section 1: Header ────────────────────────────────────────────── -->
+  <section class="site-header">
+    <h1>DRAYANO TEAM PLANNER</h1>
+    <p class="subtitle">Renegade Platinum&nbsp;&nbsp;•&nbsp;&nbsp;Storm Silver&nbsp;&nbsp;•&nbsp;&nbsp;Volt White 2 — coming soon</p>
+  </section>
+
+  <!-- ── Section 2: Team Builder ──────────────────────────────────────── -->
+  <section class="team-builder">
+
+    <!-- 6 Pokémon slots -->
+    <div class="slot-row" id="slotRow">
+
+      <!-- Slot 1 — filled example (for visual preview) -->
+      <div class="slot-card filled" data-slot="0">
+        <button class="slot-clear" aria-label="Clear slot 1">✕</button>
+        <div class="slot-sprite-wrap">
+          <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/392.png" alt="Infernape" />
+        </div>
+        <span class="slot-name">Infernape</span>
+        <div class="slot-types">
+          <span class="type-badge type-Fire">Fire</span>
+          <span class="type-badge type-Fighting">Fighting</span>
+        </div>
+      </div>
+
+      <!-- Slot 2 — filled example -->
+      <div class="slot-card filled" data-slot="1">
+        <button class="slot-clear" aria-label="Clear slot 2">✕</button>
+        <div class="slot-sprite-wrap">
+          <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png" alt="Garchomp" />
+        </div>
+        <span class="slot-name">Garchomp</span>
+        <div class="slot-types">
+          <span class="type-badge type-Dragon">Dragon</span>
+          <span class="type-badge type-Ground">Ground</span>
+        </div>
+      </div>
+
+      <!-- Slot 3 — filled example -->
+      <div class="slot-card filled" data-slot="2">
+        <button class="slot-clear" aria-label="Clear slot 3">✕</button>
+        <div class="slot-sprite-wrap">
+          <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/350.png" alt="Milotic" />
+        </div>
+        <span class="slot-name">Milotic</span>
+        <div class="slot-types">
+          <span class="type-badge type-Water">Water</span>
+          <span class="type-badge type-Fairy">Fairy</span>
+        </div>
+      </div>
+
+      <!-- Slot 4 — empty -->
+      <div class="slot-card" data-slot="3">
+        <button class="slot-clear" aria-label="Clear slot 4">✕</button>
+        <div class="slot-sprite-wrap"></div>
+        <span class="slot-name">Empty</span>
+        <div class="slot-types"></div>
+      </div>
+
+      <!-- Slot 5 — empty -->
+      <div class="slot-card" data-slot="4">
+        <button class="slot-clear" aria-label="Clear slot 5">✕</button>
+        <div class="slot-sprite-wrap"></div>
+        <span class="slot-name">Empty</span>
+        <div class="slot-types"></div>
+      </div>
+
+      <!-- Slot 6 — empty -->
+      <div class="slot-card" data-slot="5">
+        <button class="slot-clear" aria-label="Clear slot 6">✕</button>
+        <div class="slot-sprite-wrap"></div>
+        <span class="slot-name">Empty</span>
+        <div class="slot-types"></div>
+      </div>
+
+    </div><!-- /slot-row -->
+
+    <!-- Search -->
+    <div class="search-block">
+      <input
+        type="text"
+        id="pokemonSearch"
+        class="search-input"
+        placeholder="Search Pokémon..."
+        autocomplete="off"
+        spellcheck="false"
+      />
+
+      <!-- Results dropdown (preview class makes it visible without JS) -->
+      <div class="search-results preview" id="searchResults" role="listbox">
+
+        <div class="result-row active" role="option">
+          <img class="result-sprite"
+               src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/448.png"
+               alt="Lucario" />
+          <span class="result-name">Lucario</span>
+          <div class="result-types">
+            <span class="type-badge type-Fighting">Fighting</span>
+            <span class="type-badge type-Steel">Steel</span>
+          </div>
+        </div>
+
+        <div class="result-row" role="option">
+          <img class="result-sprite"
+               src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png"
+               alt="Garchomp" />
+          <span class="result-name">Garchomp</span>
+          <div class="result-types">
+            <span class="type-badge type-Dragon">Dragon</span>
+            <span class="type-badge type-Ground">Ground</span>
+          </div>
+        </div>
+
+        <div class="result-row" role="option">
+          <img class="result-sprite"
+               src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/282.png"
+               alt="Gardevoir" />
+          <span class="result-name">Gardevoir</span>
+          <div class="result-types">
+            <span class="type-badge type-Psychic">Psychic</span>
+            <span class="type-badge type-Fairy">Fairy</span>
+          </div>
+        </div>
+
+      </div><!-- /search-results -->
+    </div><!-- /search-block -->
+
+    <!-- Analyse button -->
+    <button class="analyse-btn" id="analyseBtn">
+      ANALYSE TEAM →
+    </button>
+
+  </section><!-- /team-builder -->
+
+  <!-- ── Section 3: Chart Area ────────────────────────────────────────── -->
+  <section id="chart-container" class="chart-card">
+
+    <p class="chart-status" id="chartStatus"></p>
+    <p class="chart-card-title" id="chartTitle">Renegade Platinum — Type Coverage Analysis</p>
+
+    <div class="chart-scroll">
+      <canvas id="teamChart" aria-label="Team coverage radar chart"></canvas>
+    </div>
+
+    <div id="chartLegend">
+      <!-- populated by JS -->
+      <div class="legend-item">
+        <div class="legend-dot" style="background:#39ff14"></div>
+        <span>Infernape</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:#00ffff"></div>
+        <span>Garchomp</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:#ff8c00"></div>
+        <span>Milotic</span>
+      </div>
+    </div>
+
+    <div id="battleTooltip" role="tooltip">
+      <strong>Fantina</strong>
+      Ghost Gym · Lv 32–33<br>
+      Score: 4.2 / 5 — <span style="color:#39ff14">Strong</span>
+    </div>
+
+  </section><!-- /chart-container -->
+
+</div><!-- /app -->
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
